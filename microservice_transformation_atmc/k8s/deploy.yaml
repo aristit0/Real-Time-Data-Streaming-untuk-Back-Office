@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: microservice-transformation-atmc
+  namespace: apps
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: microservice-transformation-atmc
+  template:
+    metadata:
+      labels:
+        app: microservice-transformation-atmc
+    spec:
+      containers:
+        - name: app
+          # PASTIKAN ANDA MENGGUNAKAN IMAGE YANG SUDAH DIBANGUN DENGAN DOCKERFILE TERBARU
+          image: 34.50.96.199:31246/microservice-transformation-atmc:dev 
+          imagePullPolicy: Always
+          
+          # Memuat semua konfigurasi dari ConfigMap sebagai environment variables
+          envFrom:
+            - configMapRef:
+                name: transform-atmc-config # Nama yang benar dari configmap.yaml
+          
+          # Memuat semua secret sebagai environment variables
+          env:
+            - name: APP_MYSQL_URL
+              valueFrom:
+                secretKeyRef:
+                  name: microservice-transformation-atmc-secret
+                  key: APP_MYSQL_URL
+            - name: APP_MYSQL_USER
+              valueFrom:
+                secretKeyRef:
+                  name: microservice-transformation-atmc-secret
+                  key: APP_MYSQL_USER
+            - name: APP_MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: microservice-transformation-atmc-secret
+                  key: APP_MYSQL_PASSWORD
+          
+          ports:
+            - containerPort: 8080
+          
+          # Readiness/Liveness Probes
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            initialDelaySeconds: 30 # Beri waktu lebih untuk koneksi DB
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            initialDelaySeconds: 45
+            periodSeconds: 20
+

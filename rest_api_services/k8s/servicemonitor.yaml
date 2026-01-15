@@ -1,0 +1,28 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: rest-api-services-monitor
+  namespace: monitoring
+  labels:
+    app: rest_api_services
+    release: monitoring
+spec:
+  selector:
+    matchLabels:
+      app: rest_api_services
+  endpoints:
+  - port: http
+    path: /online-data-capture/1.0.0/actuator/prometheus  # ✅ Update path
+    interval: 30s
+    scrapeTimeout: 10s
+    honorLabels: true
+    relabelings:
+    - action: replace
+      sourceLabels: [__meta_kubernetes_namespace]
+      targetLabel: namespace
+    - action: replace
+      sourceLabels: [__meta_kubernetes_pod_label_app]
+      targetLabel: application
+  namespaceSelector:
+    matchNames:
+    - apps

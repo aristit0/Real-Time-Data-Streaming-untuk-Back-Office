@@ -1,0 +1,129 @@
+{
+  "tieredData": {
+    "fields": {
+      "RRN": {
+        "name": "RRN",
+        "value": "000000022040",
+        "tiers": {
+          "IN": "000000022040",
+          "OR": "022040      "
+        }
+      },
+      "PROCCODE": {
+        "name": "PROCCODE",
+        "value": "230000",
+        "tiers": {
+          "IN": "900000",
+          "OR": "900000",
+          "IR": "230000"
+        },
+        "error_flag": true,
+        "error_detail": {
+          "code": "MISMATCH_TIER",
+          "message": "Value tidak cocok dengan tiers.IN/OR"
+        }
+      },
+      "X-TIMESTAMP": {
+        "name": "X-TIMESTAMP",
+        "value": "2025-03-22T00:17:08.137T+0700",
+        "tiers": {
+          "IR": "2025-03-22T00:17:08.137T+0700"
+        },
+        "error_flag": true,
+        "error_detail": {
+          "code": "INVALID_ISO_OFFSET",
+          "message": "Gunakan +07:00, bukan T+0700"
+        }
+      },
+      "MASK_PAN": {
+        "name": "MASK_PAN",
+        "value": "461700XXXXXX0478",
+        "tiers": {
+          "IN": "461700XXXXXX0478"
+        }
+      },
+      "TIMESTAMP": {
+        "name": "TIMESTAMP",
+        "value": "2025-03-22T00:17:08.137T+0700",
+        "tiers": {
+          "IR": "2025-03-22T00:17:08.137T+0700"
+        }
+      },
+      "STAN": {
+        "name": "STAN",
+        "value": "22040",
+        "tiers": {
+          "IN": "22040"
+        }
+      },
+      "RC": {
+        "name": "RC",
+        "value": "00",
+        "tiers": {
+          "IR": "00",
+          "OT": "0"
+        }
+      },
+      "MSGTYPE": {
+        "name": "MSGTYPE",
+        "value": "0200",
+        "tiers": {
+          "IN": "0200",
+          "OR": "0200"
+        }
+      },
+      "NETWORK": {
+        "name": "NETWORK",
+        "value": "JALIN",
+        "tiers": {
+          "DEF": "JALIN"
+        }
+      },
+      "SYSTEM_ID": {
+        "name": "SYSTEM_ID",
+        "value": "181524039",
+        "tiers": {
+          "DEF": "181524039"
+        }
+      }
+    }
+  },
+  "endpointData": {
+    "ACQ_NETWORK_IN": {
+      "name": "EndpointData_EFTS_REQ_IN",
+      "MSG_DIRECTION": "IN",
+      "REQ_RESP": "REQ",
+      "NETWORK_TYPE": "EFTS",
+      "DE-000": "0200",
+      "DE-003": "900000",
+      "DE-011": "022040",
+      "DE-013": "0322",
+      "DE-037": "022040      ",
+      "DE-041": "T0806448",
+      "DE-042": "JALIN_ATMS     ",
+      "DE-049": "360"
+    },
+    "ACQ_NETWORK_OUT": {
+      "name": "EndpointData_EFTS_RESP_OUT",
+      "MSG_DIRECTION": "OUT",
+      "REQ_RESP": "RESP",
+      "NETWORK_TYPE": "EFTS",
+      "DE-000": "0210",
+      "DE-003": "900000",
+      "DE-011": "022040",
+      "DE-015": "0321",
+      "DE-038": "908414",
+      "DE-039": "00"
+    }
+  },
+  "validation_summary": {
+    "is_valid": false,
+    "total_issues": 2,
+    "error_codes": [
+      "INVALID_ISO_OFFSET",
+      "MISMATCH_TIER"
+    ],
+    "checked_at": "2025-10-12T20:03:18+07:00",
+    "validator_version": "v1.0.0"
+  }
+}

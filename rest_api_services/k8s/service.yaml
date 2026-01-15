@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: rest-api-services
+  namespace: apps
+  labels:
+    app: rest_api_services  # LABEL INI DIGUNAKAN OLEH SERVICEMONITOR SELECTOR
+    monitoring: "true"      # OPTIONAL: LABEL TAMBAHAN
+spec:
+  type: ClusterIP
+  selector:
+    app: rest_api_services
+  ports:
+    - name: http
+      port: 9095
+      targetPort: 9095

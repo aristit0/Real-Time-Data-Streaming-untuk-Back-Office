@@ -1,0 +1,127 @@
+{
+  "type": "record",
+  "name": "TransactionRecord",
+  "namespace": "id.datalabs.transactions",
+  "fields": [
+    {
+      "name": "system_id",
+      "type": "long"
+    },
+    {
+      "name": "reference_system_id",
+      "type": "long"
+    },
+    {
+      "name": "original_system_id",
+      "type": "long"
+    },
+    {
+      "name": "processed_datetime",
+      "type": "long"
+    },
+    {
+      "name": "network",
+      "type": "string"
+    },
+    {
+      "name": "message_class",
+      "type": "int"
+    },
+    {
+      "name": "message_type",
+      "type": "int"
+    },
+    {
+      "name": "network_status",
+      "type": "int"
+    },
+    {
+      "name": "transaction_datetime",
+      "type": "long"
+    },
+    {
+      "name": "transaction_result",
+      "type": "int"
+    },
+    {
+      "name": "acquirer_participant_id",
+      "type": "int"
+    },
+    {
+      "name": "acquirer_settlement_date",
+      "type": "int"
+    },
+    {
+      "name": "issuer_participant_id",
+      "type": "int"
+    },
+    {
+      "name": "issuer_settlement_date",
+      "type": "int"
+    },
+    {
+      "name": "device_id",
+      "type": "string"
+    },
+    {
+      "name": "ica",
+      "type": "string"
+    },
+    {
+      "name": "transaction_amount",
+      "type": "long"
+    },
+    {
+      "name": "transaction_currency",
+      "type": "int"
+    },
+    {
+      "name": "acquirer_stan",
+      "type": "string"
+    },
+    {
+      "name": "issuer_stan",
+      "type": ["string", "null"]
+    },
+    {
+      "name": "acquirer_rrn",
+      "type": "string"
+    },
+    {
+      "name": "issuer_rrn",
+      "type": "string"
+    },
+    {
+      "name": "pan",
+      "type": ["string", "null"]
+    },
+    {
+      "name": "uuid",
+      "type": "string"
+    },
+    {
+      "name": "creator",
+      "type": "string"
+    },
+    {
+      "name": "transaction_data",
+      "type": "string"
+    },
+    {
+      "name": "flag",
+      "type": "int"
+    },
+    {
+      "name": "flag_ref",
+      "type": "long"
+    },
+    {
+      "name": "bo_create_dt",
+      "type": "long"
+    },
+    {
+      "name": "flag_enc",
+      "type": "int"
+    }
+  ]
+}

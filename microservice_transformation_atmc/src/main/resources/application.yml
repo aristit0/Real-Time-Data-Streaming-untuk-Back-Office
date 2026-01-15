@@ -1,0 +1,54 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: microservice-transformation-atmc
+  
+  jackson:
+    time-zone: Asia/Jakarta
+    deserialization:
+      fail-on-unknown-properties: false
+
+  kafka:
+    bootstrap-servers: ${app.kafkaBootstrap} # <-- Menggunakan properti dari 'app'
+    
+    # ========= CONSUMER CONFIG (DIUBAH UNTUK AVRO) =========
+    consumer:
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: io.confluent.kafka.serializers.KafkaAvroDeserializer # <-- FIX: Gunakan Avro Deserializer
+      properties:
+        schema.registry.url: ${app.schemaRegistryUrl}
+        specific.avro.reader: true # <-- PENTING: Agar menjadi objek Java, bukan GenericRecord
+      
+    # ========= PRODUCER CONFIG (TETAP SAMA) =========
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: io.confluent.kafka.serializers.KafkaAvroSerializer
+      acks: all
+      properties:
+        enable.idempotence: true
+        schema.registry.url: ${app.schemaRegistryUrl}
+
+  jpa:
+    hibernate:
+      ddl-auto: none
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQL8Dialect
+
+# Properti kustom yang akan di-bind ke AppProperties.java
+# Spring Boot akan otomatis mencari env var seperti APP_INPUT_TOPIC, APP_MYSQL_URL, dll.
+app:
+  # Nilai-nilai ini adalah default untuk local dev, akan di-override oleh env var dari ConfigMap/Secret di Kubernetes
+  inputTopic: "ATMC_transaction_data"
+  outputTopic: "ATMC_trx_data_con"
+  consumerGroup: "atmc_transformation_group"
+  kafkaBootstrap: "34.101.175.207:9092"
+  schemaRegistryUrl: "http://34.101.175.207:8081"
+  mysqlUrl: "jdbc:mysql://34.101.87.225:3306/boenhance?serverTimezone=UTC&useSSL=false&allowPublicKeyRetrieval=true"
+  mysqlUser: "admin"
+  mysqlPassword: "admin123"
+  hikariMaxPoolSize: 10
+  hikariConnTimeoutMs: 30000
+

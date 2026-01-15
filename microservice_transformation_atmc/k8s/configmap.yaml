@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: transform-atmc-config
+  labels:
+    app: transform-atmc
+data:
+  # ---- AppProperties (relaxed binding) ----
+  APP_SOURCE_TOPIC: "ATMC_transaction_data"
+  APP_SINK_TOPIC: "ATMC_trx_data_con"
+  APP_GROUP_ID: "transform-atmc"
+
+  # toggles
+  APP_INDEX_ENABLED: "false"
+  APP_UNMASK: "false"                 # true jika ingin call PCI decrypt PAN
+  APP_ALL_TRANSACTION: "true"
+  APP_INCLUDE_OLD_VERSION: "false"
+
+  # housekeeping / range
+  APP_HK_HOUR: "12"
+  APP_HK_RANGE_DAYS: "0"
+  APP_TRX_RANGE_LIMIT_PULL_DAYS: "3"
+  APP_MAX_QUEUE_CAP_MULTIPLIER: "5000"
+
+  # schema registry
+  APP_SCHEMA_REGISTRY_URL: "http://34.101.175.207:8081"
+
+  # ---- Spring Kafka ----
+  SPRING_KAFKA_BOOTSTRAP_SERVERS: "PLAINTEXT://34.101.175.207:9092" # <-- edit ke alamat Kafka kamu
+
+  # consumer tuning (opsional)
+  SPRING_KAFKA_CONSUMER_AUTO_OFFSET_RESET: "latest"
+  SPRING_KAFKA_CONSUMER_ENABLE_AUTO_COMMIT: "true"
+
+  # producer tuning (opsional)
+  SPRING_KAFKA_PRODUCER_ACKS: "all"

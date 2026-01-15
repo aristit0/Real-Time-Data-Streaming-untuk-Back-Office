@@ -1,0 +1,253 @@
+pipeline {
+  agent none
+
+  environment {
+    REGISTRY   = '34.50.96.199:31246'
+    APP_NS     = 'apps'
+    APP_NAME   = 'rest-api-services'
+    IMAGE_REPO = "${REGISTRY}/${APP_NAME}"
+  }
+
+  stages {
+    stage('Build & Deploy (single pod)') {
+      agent {
+        kubernetes {
+          label "ci-${env.BUILD_NUMBER}"
+          defaultContainer 'jnlp'
+          podRetention never()
+          yaml """
+apiVersion: v1
+kind: Pod
+spec:
+  serviceAccountName: jenkins
+  containers:
+  - name: maven
+    image: maven:3.9.9-eclipse-temurin-17
+    command: ['cat']
+    tty: true
+    volumeMounts:
+    - name: m2-cache
+      mountPath: /root/.m2
+    - name: workspace
+      mountPath: /home/jenkins/agent
+
+  - name: kaniko
+    image: gcr.io/kaniko-project/executor:debug
+    command: ['cat']
+    tty: true
+    volumeMounts:
+    - name: kaniko-cache
+      mountPath: /cache
+    - name: workspace
+      mountPath: /home/jenkins/agent
+
+  - name: kubectl
+    image: dtzar/helm-kubectl:3.15.4
+    command: ['sh','-c','sleep infinity']
+    tty: true
+    volumeMounts:
+    - name: workspace
+      mountPath: /home/jenkins/agent
+
+  - name: jnlp
+    image: jenkins/inbound-agent:3327.v868139a_d00e0-6
+    volumeMounts:
+    - name: workspace
+      mountPath: /home/jenkins/agent
+
+  volumes:
+  - name: m2-cache
+    emptyDir: {}
+  - name: kaniko-cache
+    emptyDir: {}
+  - name: workspace
+    emptyDir: {}
+"""
+        }
+      }
+
+      stages {
+        stage('Checkout') {
+          steps { checkout scm }
+        }
+
+        stage('Maven Package (cache ~/.m2)') {
+          steps {
+            container('maven') {
+              sh 'bash -lc "set -Eeuo pipefail; mvn -B -DskipTests clean package"'
+            }
+          }
+        }
+
+        stage('Build & Push Image (Kaniko cache ON)') {
+          steps {
+            container('kaniko') {
+              sh '''
+                set -Eeuo pipefail
+                cd "${WORKSPACE}"
+
+                /kaniko/executor \
+                  --context=dir://${PWD} \
+                  --dockerfile=${PWD}/Dockerfile \
+                  --destination=${IMAGE_REPO}:${BUILD_NUMBER} \
+                  --destination=${IMAGE_REPO}:latest \
+                  --insecure --skip-tls-verify \
+                  --cache=true --cache-dir=/cache \
+                  --build-arg JAR=target/rest-api-services-1.0.0.jar
+              '''
+            }
+          }
+        }
+
+        stage('Deploy to Kubernetes (Redis-based)') {
+          steps {
+            container('kubectl') {
+              sh '''
+                set -Eeuo pipefail
+
+                echo "=== Deploying Redis-based Application ==="
+
+                # Ensure namespace exists
+                kubectl apply -f k8s/namespace.yaml
+
+                # Deploy Redis PVC first
+                echo "Deploying Redis PVC..."
+                kubectl -n ${APP_NS} apply -f k8s/redis-pvc.yaml || echo "PVC might already exist"
+
+                # Deploy Redis Service
+                echo "Deploying Redis Service..."
+                kubectl -n ${APP_NS} apply -f k8s/redis-service.yaml
+
+                # Deploy Redis Deployment
+                if ! kubectl -n ${APP_NS} get deploy/redis >/dev/null 2>&1; then
+                  echo "Deploying Redis..."
+                  kubectl -n ${APP_NS} apply -f k8s/redis-deployment.yaml
+                  
+                  # Wait for Redis to be ready
+                  echo "Waiting for Redis to be ready..."
+                  kubectl -n ${APP_NS} wait --for=condition=ready pod -l app=redis --timeout=180s
+                else
+                  echo "Redis already deployed"
+                fi
+
+                # Deploy Application Service and Deployment
+                echo "Deploying REST API Service..."
+                kubectl -n ${APP_NS} apply -f k8s/service.yaml
+
+                # Deploy Ingress for external access
+                echo "Deploying Ingress..."
+                kubectl -n ${APP_NS} apply -f k8s/ingress.yaml
+
+                # Apply deployment with image tag injected
+                export IMAGE="${IMAGE_REPO}:${BUILD_NUMBER}"
+                envsubst < k8s/deployment.yaml | kubectl -n ${APP_NS} apply -f -
+
+                # Apply monitoring resources
+                echo "Deploying monitoring resources..."
+                kubectl apply -f k8s/servicemonitor.yaml --namespace=monitoring || echo "ServiceMonitor might need monitoring namespace"
+                kubectl apply -f k8s/prometheus-rules.yaml --namespace=monitoring || echo "PrometheusRules might need monitoring namespace"
+              '''
+            }
+          }
+        }
+
+        stage('Rollout & Verify') {
+          steps {
+            container('kubectl') {
+              sh '''
+                set -Eeuo pipefail
+                
+                echo "=== Starting Application Rollout ==="
+                kubectl -n ${APP_NS} rollout restart deploy/${APP_NAME}
+                
+                echo "Waiting for rollout to complete (timeout: 5m)..."
+                if ! kubectl -n ${APP_NS} rollout status deploy/${APP_NAME} --timeout=5m; then
+                  echo "❌ Rollout timeout — diagnostics:"
+                  kubectl -n ${APP_NS} get deploy/${APP_NAME} -o wide || true
+                  kubectl -n ${APP_NS} describe deploy/${APP_NAME} || true
+                  kubectl -n ${APP_NS} get pods -l app=rest_api_services -o wide || true
+                  POD=$(kubectl -n ${APP_NS} get pods -l app=rest_api_services -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true)
+                  if [ -n "${POD}" ]; then
+                    echo "=== Pod Description ==="
+                    kubectl -n ${APP_NS} describe pod/${POD} || true
+                    echo "=== Pod Logs ==="
+                    kubectl -n ${APP_NS} logs ${POD} --all-containers=true --tail=200 || true
+                  fi
+                  exit 1
+                fi
+
+                echo "✅ Rollout successful!"
+                
+                # Comprehensive health check
+                echo "=== Final Health Check ==="
+                kubectl -n ${APP_NS} get pods -l app=rest_api_services -o wide
+                
+                # Check Redis connectivity
+                echo "=== Redis Status ==="
+                kubectl -n ${APP_NS} get pods -l app=redis -o wide
+                
+                # Check Services
+                echo "=== Services ==="
+                kubectl -n ${APP_NS} get svc -o wide
+                
+                # Check Ingress
+                echo "=== Ingress ==="
+                kubectl -n ${APP_NS} get ingress -o wide
+                
+                # Test application connectivity internally
+                echo "=== Testing Application Connectivity ==="
+                APP_POD=$(kubectl -n ${APP_NS} get pods -l app=rest_api_services -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true)
+                if [ -n "${APP_POD}" ]; then
+                  echo "Testing internal connectivity via port-forward..."
+                  timeout 30s kubectl -n ${APP_NS} port-forward ${APP_POD} 9095:9095 &
+                  sleep 5
+                  
+                  echo "Testing root endpoint..."
+                  curl -f http://localhost:9095/online-data-capture/1.0.0/ || echo "Root endpoint test failed"
+                  
+                  echo "Testing health endpoint..."
+                  curl -f http://localhost:9095/online-data-capture/1.0.0/health || echo "Health endpoint test failed"
+                  
+                  # Kill port-forward
+                  pkill -f "port-forward"
+                fi
+              '''
+            }
+          }
+        }
+      }
+    }
+  }
+
+  post {
+    success { 
+      echo '✅ Sukses: Redis-based application sudah dipush & di-deploy.' 
+      
+      script {
+        currentBuild.description = "✅ ${env.BUILD_NUMBER} - Redis-based"
+        
+        // Display access information
+        echo """
+        🚀 Application Deployment Successful!
+        
+        📍 Access URLs:
+        - Main API: http://34.50.96.199/online-data-capture/1.0.0/
+        - Health: http://34.50.96.199/online-data-capture/1.0.0/health
+        - Actuator: http://34.50.96.199/online-data-capture/1.0.0/actuator/health
+        
+        🔍 Kubernetes Resources:
+        - Namespace: ${APP_NS}
+        - Deployment: ${APP_NAME}
+        - Redis: redis-service.${APP_NS}.svc.cluster.local:6379
+        """
+      }
+    }
+    failure { 
+      echo '❌ Build gagal: lihat stage merah & output diagnostik.' 
+      
+      script {
+        currentBuild.description = "❌ ${env.BUILD_NUMBER} - Failed"
+      }
+    }
+  }
+}

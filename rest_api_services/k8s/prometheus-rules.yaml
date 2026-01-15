@@ -1,0 +1,149 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: rest-api-services-rules
+  namespace: monitoring
+  labels:
+    app: rest_api_services
+    release: monitoring  # LABEL INI YANG DICARI PROMETHEUS
+spec:
+  groups:
+  - name: rest-api-services-metrics
+    interval: 30s
+    rules:
+    
+    # --- TPS Recording Rules ---
+    - record: ingest:tps_received:rate1m
+      expr: rate(ingest_received_total{application="rest-api-services"}[1m])
+      labels:
+        application: rest-api-services
+        type: tps
+    
+    - record: ingest:tps_kafka_success:rate1m  
+      expr: rate(ingest_success_total{application="rest-api-services"}[1m])
+      labels:
+        application: rest-api-services
+        type: tps
+        
+    - record: ingest:tps_buffer_success:rate1m
+      expr: rate(ingest_enqueue_success_total{application="rest-api-services"}[1m])
+      labels:
+        application: rest-api-services
+        type: tps
+    
+    # --- Success Rate Recording Rules ---
+    - record: ingest:success_rate_buffer:percent
+      expr: |
+        (
+          rate(ingest_enqueue_success_total{application="rest-api-services"}[5m]) 
+          / 
+          rate(ingest_received_total{application="rest-api-services"}[5m])
+        ) * 100
+      labels:
+        application: rest-api-services
+        type: success_rate
+    
+    - record: ingest:success_rate_kafka:percent
+      expr: |
+        (
+          rate(ingest_success_total{application="rest-api-services"}[5m]) 
+          / 
+          rate(ingest_enqueue_success_total{application="rest-api-services"}[5m])
+        ) * 100
+      labels:
+        application: rest-api-services
+        type: success_rate
+    
+    # --- Error Rate Recording Rules ---
+    - record: ingest:error_rate_buffer:percent
+      expr: |
+        (
+          rate(ingest_enqueue_failure_total{application="rest-api-services"}[5m]) 
+          / 
+          rate(ingest_received_total{application="rest-api-services"}[5m])
+        ) * 100
+      labels:
+        application: rest-api-services
+        type: error_rate
+    
+    - record: ingest:error_rate_kafka:percent
+      expr: |
+        (
+          rate(ingest_error_total{application="rest-api-services"}[5m]) 
+          / 
+          rate(ingest_enqueue_success_total{application="rest-api-services"}[5m])
+        ) * 100
+      labels:
+        application: rest-api-services
+        type: error_rate
+    
+    # --- Latency Recording Rules ---
+    - record: ingest:latency_avg:milliseconds
+      expr: |
+        rate(ingest_send_latency_ms_sum{application="rest-api-services"}[5m]) 
+        / 
+        rate(ingest_send_latency_ms_count{application="rest-api-services"}[5m])
+      labels:
+        application: rest-api-services
+        type: latency
+    
+    - record: ingest:latency_p95:milliseconds
+      expr: |
+        histogram_quantile(0.95, 
+          sum(rate(ingest_send_latency_ms_bucket{application="rest-api-services"}[5m])) 
+          by (le, application)
+        )
+      labels:
+        application: rest-api-services
+        type: latency
+    
+    - record: ingest:latency_p99:milliseconds
+      expr: |
+        histogram_quantile(0.99, 
+          sum(rate(ingest_send_latency_ms_bucket{application="rest-api-services"}[5m])) 
+          by (le, application)
+        )
+      labels:
+        application: rest-api-services
+        type: latency
+    
+    # --- Alerting Rules ---
+    - alert: HighErrorRate
+      expr: |
+        (
+          rate(ingest_enqueue_failure_total{application="rest-api-services"}[5m]) 
+          / 
+          rate(ingest_received_total{application="rest-api-services"}[5m])
+        ) * 100 > 5
+      for: 2m
+      labels:
+        severity: warning
+        application: rest-api-services
+      annotations:
+        summary: "High error rate detected in REST API"
+        description: "Error rate is {{ $value }}% for application {{ $labels.application }}"
+    
+    - alert: HighLatency
+      expr: |
+        histogram_quantile(0.95, 
+          sum(rate(ingest_send_latency_ms_bucket{application="rest-api-services"}[5m])) 
+          by (le)
+        ) > 5000
+      for: 3m
+      labels:
+        severity: warning
+        application: rest-api-services
+      annotations:
+        summary: "High latency detected in REST API"
+        description: "P95 latency is {{ $value }}ms for application {{ $labels.application }}"
+    
+    - alert: QueueBacklogGrowing
+      expr: |
+        ingest_queue_size{application="rest-api-services"} > 1000
+      for: 5m
+      labels:
+        severity: critical
+        application: rest-api-services
+      annotations:
+        summary: "Queue backlog is growing"
+        description: "Queue size is {{ $value }} for application {{ $labels.application }}"

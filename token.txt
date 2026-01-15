@@ -1,0 +1,480 @@
+Documentation Examople 
+
+https://infotechys.com/install-a-kubernetes-cluster-on-rhel-9/#elementor-toc__heading-anchor-28
+
+
+[addons] Applied essential addon: kube-proxy
+
+Your Kubernetes control-plane has initialized successfully!
+
+To start using your cluster, you need to run the following as a regular user:
+
+  mkdir -p $HOME/.kube
+  sudo cp -i /etc/kubernetes/admin.conf $HOME/.kube/config
+  sudo chown $(id -u):$(id -g) $HOME/.kube/config
+
+Alternatively, if you are the root user, you can run:
+
+  export KUBECONFIG=/etc/kubernetes/admin.conf
+
+You should now deploy a pod network to the cluster.
+Run "kubectl apply -f [podnetwork].yaml" with one of the options listed at:
+  https://kubernetes.io/docs/concepts/cluster-administration/addons/
+
+Then you can join any number of worker nodes by running the following on each as root:
+
+kubeadm join 10.0.0.2:6443 --token uu400a.nfz24p0ye0hbdei2 \
+	--discovery-token-ca-cert-hash sha256:d71d05d7a7b9a81843707086ab667db3e597698cea900ad9badf8dc7b2095608 
+
+
+    sudo kubeadm join 10.0.0.2:6443 --token w85glq.ni8xsm3feajbje2j --discovery-token-ca-cert-hash sha256:d71d05d7a7b9a81843707086ab667db3e597698cea900ad9badf8dc7b2095608
+
+
+#kube url = https://34.50.96.199:32232/#/login
+
+kubectl -n kubernetes-dashboard create token admin-user
+eyJhbGciOiJSUzI1NiIsImtpZCI6InNpVEFHNXRWajBKbDB3M1ktYWtuRUtTaXhmRjFuU2JqZXFnVERiU3J0Vk0ifQ.eyJhdWQiOlsiaHR0cHM6Ly9rdWJlcm5ldGVzLmRlZmF1bHQuc3ZjLmNsdXN0ZXIubG9jYWwiXSwiZXhwIjoyMDc0MDU4NDYyLCJpYXQiOjE3NTg2OTg0NjIsImlzcyI6Imh0dHBzOi8va3ViZXJuZXRlcy5kZWZhdWx0LnN2Yy5jbHVzdGVyLmxvY2FsIiwia3ViZXJuZXRlcy5pbyI6eyJuYW1lc3BhY2UiOiJrdWJlcm5ldGVzLWRhc2hib2FyZCIsInNlcnZpY2VhY2NvdW50Ijp7Im5hbWUiOiJhZG1pbi11c2VyIiwidWlkIjoiYWU1ZmZlMDktN2Y0ZC00ZjU4LWI1ZmItNTQwYjg5NWQ0YTFiIn19LCJuYmYiOjE3NTg2OTg0NjIsInN1YiI6InN5c3RlbTpzZXJ2aWNlYWNjb3VudDprdWJlcm5ldGVzLWRhc2hib2FyZDphZG1pbi11c2VyIn0.K5m40JagkyCxFaIwfHOYtpiAOumJaG4pNEcRnzOg9cHFqDaXJVGKeAvrKr-PHFFy6GKEiSc8pgAb7hc1UCmEY6GQDH1dtgXzSM5mXzV9T3henX9WyjBOkL_CZBXzOKoCEww8RC9uX0WtZ_CDdYRreOKVe1ifqkLqJnn09VFEqeJzOlVrFu7vXqIIoqiyVD2FGX6oX55OVWBz3O4qQxgvuTTuT-zksEnmvOxbYUjGp4ZgzfxeLfRicw0i17LNl8_qOARt5SNsMRwf8CFMB6r-CzIoRw5cSj5siCv62I61y-KIN-_N2keFm7UyMq48f2tod2ifOjtL8VXtfnLzCpsyjg
+
+
+
+
+# 1) Hapus rilis & semua PVC Gitea (DATA AKAN HILANG)
+helm uninstall gitea -n gitea
+kubectl -n gitea delete pvc --all
+
+# 2) Install ulang, sederhanakan: matikan Valkey dulu
+helm upgrade --install gitea gitea/gitea -n gitea \
+  --set postgresql.enabled=true \
+  --set postgresql-ha.enabled=false \
+  --set valkey.enabled=false \
+  --set persistence.enabled=true \
+  --set persistence.size=20Gi \
+  --set service.http.type=NodePort \
+  --set service.http.nodePort=32080 \
+  --set service.ssh.type=NodePort \
+  --set service.ssh.nodePort=32022 \
+  --set gitea.admin.username=admin \
+  --set gitea.admin.password=admin123 \
+  --set gitea.admin.email=admin@gitea.local \
+  --set gitea.config.server.ROOT_URL="http://34.50.96.199:32080/" \
+  --set gitea.config.server.HTTP_PORT=3000 \
+  --set gitea.config.server.SSH_PORT=32022 \
+  --set gitea.config.database.DB_TYPE=postgres
+
+
+
+
+
+
+
+
+  # masih di folder hello-api
+git init
+git config user.name "admin"
+git config user.email "admin@gitea.local"
+echo -e "target/\n.idea/\n*.iml" > .gitignore
+echo -e "Dockerfile\nJenkinsfile\npom.xml\nsrc/\nk8s/" | xargs git add
+git commit -m "init hello-api"
+
+# GANTI URL sesuai Gitea (HTTP, user admin)
+git remote add origin http://34.50.96.199:32080/admin/hello-api.git
+git push -u origin master
+
+
+
+
+🔜 Next step: Integrasi ke Jenkins (CI/CD)
+
+Sekarang supaya Jenkins bisa otomatis build & deploy dari repo Gitea:
+	1.	Install Gitea Plugin di Jenkins
+	•	Buka Jenkins UI → Manage Jenkins → Plugins → cari Gitea → install.
+	2.	Buat Credentials di Jenkins
+	•	Masuk Manage Jenkins → Credentials → tambahkan:
+	•	Type: Username with password
+	•	Username: admin (Gitea)
+	•	Password: admin123
+	•	ID: gitea-admin (nanti dipakai di pipeline).
+	3.	Hubungkan Jenkins ke Gitea
+	•	Manage Jenkins → Configure System → cari section Gitea Servers → tambah server:
+	•	Name: gitea-server
+	•	Server URL: http://34.50.96.199:32080/
+	•	Credentials: pilih gitea-admin.
+	4.	Buat Jenkins Pipeline
+	•	Di Jenkins UI, klik New Item → Pipeline → kasih nama hello-api-pipeline.
+	•	Pilih Pipeline script from SCM.
+	•	SCM: Git
+	•	Repository URL: http://34.50.96.199:32080/admin/hello-api.git
+	•	Credentials: pilih gitea-admin.
+	•	Branch: */master.
+	•	Script Path: Jenkinsfile.
+	5.	Commit Jenkinsfile ke repo hel
+
+
+
+
+
+
+
+  🔜 Next step: Integrasi ke Jenkins (CI/CD)
+
+Sekarang supaya Jenkins bisa otomatis build & deploy dari repo Gitea:
+	1.	Install Gitea Plugin di Jenkins
+	•	Buka Jenkins UI → Manage Jenkins → Plugins → cari Gitea → install.
+	2.	Buat Credentials di Jenkins
+	•	Masuk Manage Jenkins → Credentials → tambahkan:
+	•	Type: Username with password
+	•	Username: admin (Gitea)
+	•	Password: admin123
+	•	ID: gitea-admin (nanti dipakai di pipeline).
+	3.	Hubungkan Jenkins ke Gitea
+	•	Manage Jenkins → Configure System → cari section Gitea Servers → tambah server:
+	•	Name: gitea-server
+	•	Server URL: http://34.50.96.199:32080/
+	•	Credentials: pilih gitea-admin.
+	4.	Buat Jenkins Pipeline
+	•	Di Jenkins UI, klik New Item → Pipeline → kasih nama hello-api-pipeline.
+	•	Pilih Pipeline script from SCM.
+	•	SCM: Git
+	•	Repository URL: http://34.50.96.199:32080/admin/hello-api.git
+	•	Credentials: pilih gitea-admin.
+	•	Branch: */master.
+	•	Script Path: Jenkinsfile.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+insert into `transaction_data` 
+(`system_id`, 
+`reference_system_id`, 
+`original_system_id`, 
+`processed_datetime`, 
+`network`, 
+`message_class`, 
+`message_type`, 
+`network_status`, 
+`transaction_datetime`, 
+`transaction_result`, 
+`acquirer_participant_id`, 
+`acquirer_settlement_date`, 
+`issuer_participant_id`, 
+`issuer_settlement_date`, 
+`device_id`, 
+`ica`, 
+`transaction_amount`, 
+`transaction_currency`, 
+`acquirer_stan`, 
+`issuer_stan`, 
+`acquirer_rrn`, 
+`issuer_rrn`, 
+`pan`, 
+`uuid`, 
+`creator`, 
+`transaction_data`, 
+`flag`, 
+`flag_ref`, 
+`bo_create_dt`, 
+`flag_enc`) 
+
+values(
+'0',
+NULL,
+NULL,
+'2025-06-30 16:10:38.204',
+'JALIN',
+'2',
+'3001',
+'2',
+'2025-06-30 23:10:36',
+'0',
+'43001',
+'2025-07-01',
+'43006',
+'2025-07-01',
+'90833801',
+NULL,
+'1',
+'702',
+'974892',
+NULL,
+'506305616097',
+NULL,
+'@0002FrUo9LeKx+l0pHA7ykeKMTWANglBbu/Tz2kOBEDwpiQ=',
+'4c2263f7-d1ea-4a64-bafb-6cbc6aa1ba41',
+'REN_ONLINE',
+'GZH4sIAAAAAAAA_-VbW3PbuhH-Kxm_NnZAUqKkzHSmFEUrrCmSBkEn7gtHjpXUc1LHTZzTnp7Jfy8uBLHAgpLsutOHKpOJ9C24ABd7B_L7yePd7tvudrV93J68_f3k093uy-138S0vWUbLpOgalrC2EdD99m-7k7eI8vrk1-2XH4rSZJRxQDCVXFbZucF__nx90mSMFdkmK1m3SlgG2LoUwzYk4fSUzE5JAFnnpUuqmI2I-c4rukkYmKYHDHeC10vUo1nWFfwdy1VCV12yqdrSYuQjA7ZnZLGYhHEM2QsGgCJmKTP2vqIXWMwOAYgDLzgcFpykadY04lud0TRDK8Z0a8nDB86RNi5RzEZpCXiLX4bTlMQRmcZBTBYztGcWUXBKViux5QlgN0BgdYSEJOB_wiAI43lASBA067O02pxxUTUkCKMgWMynfFw8XS8W4ncYTRfiuUB8FmQeRXP-MyLz_nuw4F9Iks6my9lkGswnnDrjTJv1JeXswzAgM_43WszDiM8-I4GQAgcIX_58FhEy4XBMpnJpseHLh865JsrHpyERfMk0ItGMa-echM16uggi2tbJ9avi6hXLGhYTsmju7j9vH75-23EBTSbT6RTJ7v9SCFJH0suutwioJgA1miIkgW1EooJVnVDGHwRsNGJYTPhbYW-jULkc1xtg-_c8rzBlTj2jlGYJqyjgpBHDimZlV5VFXmb4rQBNsMvzPIWuWvw0jAKfdUufFFimLcS6TMqLLl85wtao4bngu0mclxXvYwha5nnTODIXiC3z2CvzWLvy99zV5uXaXpeNG34R1yYysRhSA2uHKaNZ-i4p15nfx3sGQJc5C7mRSZuRn8Dj7tGQYW7lif3TWjQ44yKcLeZBrNmFnhnREKkbTdOtadXWXVqtYOR1CGYuBQZYXQZCry0qdlM7oNs40MKzkRAzEATXjbXHG2tngR9D-mLT5I5DSLBmNCkblm-yjqZXcBaH4GYg8WlEXoXR24C8jbCi-sbIF1Haw7qU5lyTchjmMM2Kdz73r2IvNHKaWk9Zhsg0JAXRPy32ezwP81FfJhdLkyJtC86v45oNPZ6Fm7kYbTOkehKUmWTV8gQGJpAKAGqC3WUAMruMXuU8GRpJlDD92YkSd9E1requLtp1XtrOy0McSU2VaXvWP5KZOuRnr57vi1IHuGoD7rdrZZJnEsQ2zlWtzagtEIOBGCN9NpkjXz4QtFrjFAGihuOfEx4ysXooWGrXdcOyjb00gwF7WETzSCRWnqR8ICmnk286ltvupofAm_apE9r4gaDfFMdniO6XXYVkV1e8zCjcwABRyzH5XVO_q8uszM7zNE_odbe00hGXYqdszXqFNljjOivZZJsl1w52XTuRxqIYvgpF0uxhzdUbFR3CU6PiZkWxZQLwsJWvloyKeo3Z22zBhsufRJw__9Z-XRS7i3_-4Qt5eJfMfvtld7Fh75Py85flzY837F_hL9UyW_3j4e7yj0jWT-egQhHPkK6q3HLFABwLTSUzASmpuQu8wvpn48DoIl59RDgAKRiXwl4Picj7d-T1iH-UOUNXVDyIdSJ1cNMJSLLDqCiD5ZL9uQQg20lL3lRdy1J3IouGZ2KK15nPdn1jTIh1nOCAmTkS7uSmtotRLlAT9JZsEnrBTcS7HzYNhpV4OguwR9S45J3kRUsz1y9YMHA254gZh7QzGM-MfNSXyYxEGwnKWPyEJdZkvggR1x7WymHnVBoZUWqly8pRpVCVxC_b1Xs9vZrVjmYHA5laNQxkDXcU7xiru5YW8P0hbHj-9fHx4e2bNwE5C6LgLAjPIp5kz8k8eHO_e_x--vDt6-2bh-1v29tf7z7u0MRPe1rmqy3l6Vl6jdIfh2BWOCN4mxQmBT7rKzHu1T5cdzRratz2w7RDyb3gWNGcZ4_czyDTcimjHYreIQeDIcgKPc3rxG50OJQ9PRPlA0zTRPnDJGX5Vc6uO6ywDvGw7tK24Bmu8B6XNF12VcuW_CVXXcG4Q4PxaO-4YyuO2jLS2rLR_yz8ls8Ov6Zac-TpEA7Lsk5z2XLtLrJr-JoQBpv9MQzj6NPs9DbYbU8n23hyerP9dHMaf7z5GG-3wc124umfHfPQkEJ2SY6zRwUep8TaTNN3y7woPPbbE_bbL0-TXftt3ucsfbcnUowMOBQsfKHBtAi4WXhbBwI3nIf2KXoRQ5HCke_uFOIDdoTpdcMKbLtwCKhTSHRiE85wbPGNMRWvlKro842UvC4d1rxxyHkH8319OjRE179IgQB4TP0bziazPTWwq-gDdJyar6AgVgxp2fPaVlXJa6-uOj8X_-TlCi4Q08yckobWqlCpd2JnKNRkjQAdXmPlXcun2xw8yH-YZ86TovH0xxWs8hwrzYFiwkLxFBHaaYyWEcMAqwWNzEdgMGdFfSyHYLi1SKztsM4l8DVe6_AMeG5LqG2txE_-fH5k6LOEY0ODWjuySAse8V7GGIdqbjBBf2PBpTylsbBpnHOKHhgpAkOZzgfqdAIckc69FnvEY-BwGSziOa2wdilalKs2hToFUcNMpFeosSBBs3conbbgfXsHz8-UjK3mClyI9_xuyERzXi67fUcNAcnU8KjaU6rTsUFKqzyNEQAebgANcbRMrL6CjYNzQniUil7epkq_IesC6yxhgI5p27CMbuR41fjilUGb0wyeZY6NALV4gmvxZPBqbj2foVo-Re-Z9mcNNRNO1EnMLNgXKNH-ApLck6S5cBKeAXJTnQ_6syfVscfYCZ-Ki25TzE8_JniOJGwj6dr_qqLpnQosMp36GJPHHZDUqMEB2ScjIxHdM-C4iE5RJvxyCbB4bZFq5alzXcAhAEn47t5c6js3w7mTsKeRIylNOuypVPGeo7PUZ7YJYa7iP53zjXhuOuPyG1EL75DjFCOl2SpHRSJEfa6I6XxcLPgvI3Wid6DjuBy6Tnn8_R2Xsud-hunvxB7rWi1TOmpZkjjixaXo0uE6i_Rv_cGWKIzqGq7WP-C4I1S4o57VIvLh9XpUx6MqR3YJl0l6wWssLq8u-5AWbZNXZXdeJGvYExkdA0Is3rNSz6UyvCzMOpSuAvD4lEhq5sig_emSzg3QnaMB3X_nKEd3juzqzLPBDvHw9iqftuILShkXNPJ2hgLq4b7XiHZ8IMga3sNzhBveTQGqrFZmll3ZyiIE5rYWwbAze7BnO72DjDho1rQFQ7Lo4bE8sr9oa87ViC6anJxPI4BRGHi8ehiY02f_ga5LeeqJruzJ59ROmAE49qrw_XT2Yik5AEEaJ92YzURgujvv9IwG6LieEeUhrGEVT_1QzmIR8D2CICTRYjHlFuxJXjxj9Hrt238aAcmBvH_pJgYctA8_xw4-8aFn39QK4sONr2FMv0Wpew9CQ2CGOPCepCq4P1dT2ma1nTQGqrbd5x9ftt_QVmlcXybo05xkbVmHTTgc96S-0rQLZS3s6PGAH2G1vqtlYoLd_e3D17v7R_0_CsAV3S4vHRUABNUwAX7wRII0u5SHYXKJQkP0I8pN6Lu-33d__7G7_yj4noj7BPnJkw_8rDvG4ohoZK3KBbuLVai12qb-7y4X3GyyJesQjpGsb626MfTii7Vl61KOkq1HE15wuT9__huBwLOTGDMAAA',
+'1',
+NULL,
+'2025-07-18 22:26:17',
+'1');
+
+
+
+
+
+
+  --bootstrap-server w2.app.poc.tomodachis.org:9092 \
+  --topic transaction_raw \
+
+
+
+
+
+aku memiliki table di mysql.
+create table `ATMC`.`transaction_data` (
+	`system_id` bigint (20),
+	`reference_system_id` bigint (20),
+	`original_system_id` bigint (20),
+	`processed_datetime` datetime ,
+	`network` varchar (150),
+	`message_class` int (10),
+	`message_type` int (10),
+	`network_status` int (4),
+	`transaction_datetime` datetime ,
+	`transaction_result` int (10),
+	`acquirer_participant_id` int (10),
+	`acquirer_settlement_date` date ,
+	`issuer_participant_id` int (10),
+	`issuer_settlement_date` date ,
+	`device_id` varchar (60),
+	`ica` varchar (33),
+	`transaction_amount` bigint (20),
+	`transaction_currency` int (3),
+	`acquirer_stan` varchar (45),
+	`issuer_stan` varchar (45),
+	`acquirer_rrn` varchar (45),
+	`issuer_rrn` varchar (45),
+	`pan` varchar (768),
+	`uuid` varchar (135),
+	`creator` varchar (60),
+	`transaction_data` text ,
+	`flag` int (3),
+	`flag_ref` bigint (20),
+	`bo_create_dt` datetime ,
+	`flag_enc` int (11)
+); 
+
+table tersebut akan ku gunakan untuk menyimpan data dari kafka topic QRCB_transaction_data  dan  ATMC_transaction_data yang sudah di olah.
+dan aku membutuhkan untuk membuat suatu java spring boot services untuk melakukan baca data dari kafka topic source transaction_raw 
+lalu di proses untuk melakukan transformas mapping dan encoding menggunakan GzipEncoder datanya ditulis kembali ke topic QRCB_transaction_data jika datanya terdapat tieredData.fields.SUB_PRODUCT.value = 'QRCB' jika selain itu masuk ke topic ATMC_transaction_data
+referensi GzipEnode nya sebagai berikut yang akan digunakan untuk kolom `transaction_data` : 
+package com.jalin.api_odc.util;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.zip.GZIPOutputStream;
+
+public class GzipEncoder {
+
+    public static String compressToGzBase64(String input) {
+        try (ByteArrayOutputStream byteStream = new ByteArrayOutputStream();
+             GZIPOutputStream gzipStream = new GZIPOutputStream(byteStream)) {
+
+            gzipStream.write(input.getBytes(StandardCharsets.UTF_8));
+            gzipStream.close();
+
+            return Base64.getEncoder().encodeToString(byteStream.toByteArray());
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to GZIP compress", e);
+        }
+    }
+}
+pertama" aku ingin bertanya apakah bisa data json nya membentuk filed dnegan kolom yg ada di bawah ?
+	`system_id` bigint (20),
+	`reference_system_id` bigint (20),
+	`original_system_id` bigint (20),
+	`processed_datetime` datetime ,
+	`network` varchar (150),
+	`message_class` int (10),
+	`message_type` int (10),
+	`network_status` int (4),
+	`transaction_datetime` datetime ,
+	`transaction_result` int (10),
+	`acquirer_participant_id` int (10),
+	`acquirer_settlement_date` date ,
+	`issuer_participant_id` int (10),
+	`issuer_settlement_date` date ,
+	`device_id` varchar (60),
+	`ica` varchar (33),
+	`transaction_amount` bigint (20),
+	`transaction_currency` int (3),
+	`acquirer_stan` varchar (45),
+	`issuer_stan` varchar (45),
+	`acquirer_rrn` varchar (45),
+	`issuer_rrn` varchar (45),
+	`pan` varchar (768),
+	`uuid` varchar (135),
+	`creator` varchar (60),
+	`transaction_data` text ,
+	`flag` int (3),
+	`flag_ref` bigint (20),
+	`bo_create_dt` datetime ,
+	`flag_enc` int (11)
+jika ada yang kurang kira" kolom apa saja yang perlu aku cek untuk diisi apa ?
+
+datanya dari json berikut : 
+ATMC = 
+{"tieredData":{"fields":{"FORMAT":{"name":"FORMAT","value":"0","tiers":{"DEF":"0"}},"NETWORK_STATUS":{"name":"NETWORK_STATUS","value":"2","tiers":{"DEF":"2"}},"RRN":{"name":"RRN","value":"000000022040","tiers":{"IN":"000000022040","OR":"022040      "}},"PAN_PREFIX":{"name":"PAN_PREFIX","value":"461700","tiers":{"IN":"461700"}},"INCOMING_ACC_CURRENCY":{"name":"INCOMING_ACC_CURRENCY","value":"360","tiers":{"OT":"360"}},"ACQ_NETWORK":{"name":"ACQ_NETWORK","value":"EFTS","tiers":{"DEF":"EFTS"}},"PARTACQ":{"name":"PARTACQ","value":"1704","tiers":{"IN":"1704"}},"AMOUNT":{"name":"AMOUNT","value":"0","tiers":{"IN":"0","OT":"30000000"}},"CREATOR":{"name":"CREATOR","value":"REN_ONLINE","tiers":{"DEF":"REN_ONLINE"}},"LOC_OWNER":{"name":"LOC_OWNER","value":"305036467 JL DIPATIUKUR","tiers":{"IN":"305036467 JL DIPATIUKUR"}},"ADDITIONAL_DATA_126":{"name":"ADDITIONAL_DATA_126","value":"& 0000200994! QA00972 09996040501                          SUCCESS           UBP60116040501089517651218   NO HANDPHONE        XXXXXXXX1218                       NOMINAL             RP. 300,000.00                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               00000000000000001310022588463","tiers":{"OT":"& 0000200994! QA00972 09996040501                          SUCCESS           UBP60116040501089517651218   NO HANDPHONE        XXXXXXXX1218                       NOMINAL             RP. 300,000.00                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               00000000000000001310022588463"}},"PARTISS":{"name":"PARTISS","value":"1805","tiers":{"IN":"1805"}},"IIA":{"name":"IIA","value":"","tiers":{"IN":""}},"X-TIMESTAMP":{"name":"X-TIMESTAMP","value":"2025-03-22T00:17:08.137T+0700","tiers":{"IR":"2025-03-22T00:17:08.137T+0700"}},"MID":{"name":"MID","value":"JALIN_ATMS     ","tiers":{"IN":"JALIN_ATMS     "}},"AIR":{"name":"AIR","value":"908414","tiers":{"OT":"908414"}},"PANENTRY":{"name":"PANENTRY","value":"90","tiers":{"IN":"90"}},"BIN_ISSUEING_COUNTRY":{"name":"BIN_ISSUEING_COUNTRY","value":"360","tiers":{"IN":"360"}},"RC":{"name":"RC","value":"00","tiers":{"IR":"00","OT":"0"}},"ISS_SETTLEMENT_DATE":{"name":"ISS_SETTLEMENT_DATE","value":"2025-03-22","tiers":{"IN":"2025-03-22","OT":"2025-03-22"}},"PCI_DATA_SOURCE":{"name":"PCI_DATA_SOURCE","value":"JALIN_CONTAINER","tiers":{"IN":"JALIN_CONTAINER"}},"SOURCE":{"name":"SOURCE","value":"1","tiers":{"DEF":"1"}},"BIN_CARD_ISSUED_REGION":{"name":"BIN_CARD_ISSUED_REGION","value":"B","tiers":{"IN":"B"}},"FEE_PROGRAMM":{"name":"FEE_PROGRAMM","value":"0","tiers":{"IN":"0"}},"X-REFNUMBER":{"name":"X-REFNUMBER","value":"000000022040","tiers":{"IR":"000000022040"}},"TCP_DESIRED_STATE":{"name":"TCP_DESIRED_STATE","value":"3","tiers":{"IN":"3"}},"DE90":{"name":"DE90","value":"","tiers":{"IN":""}},"TCP_CURRENT_STATE":{"name":"TCP_CURRENT_STATE","value":"3","tiers":{"IN":"3"}},"HEADER":{"name":"HEADER","value":"","tiers":{"IN":""}},"ISS_NETWORK":{"name":"ISS_NETWORK","value":"JALIN","tiers":{"DEF":"JALIN"}},"IS_POS_TNX":{"name":"IS_POS_TNX","value":"0","tiers":{"IN":"0"}},"SYSTEM_ID":{"name":"SYSTEM_ID","value":"181524039","tiers":{"DEF":"181524039"}},"TRANS_STATUS":{"name":"TRANS_STATUS","value":"1","tiers":{"DEF":"1"}},"BILLER_IDENTIFICATION_CODE":{"name":"BILLER_IDENTIFICATION_CODE","value":"00000060405","tiers":{"IN":"00000060405"}},"AIIC":{"name":"AIIC","value":"99000000008","tiers":{"IN":"99000000008"}},"TRANSTIME_ISO_UTC":{"name":"TRANSTIME_ISO_UTC","value":"20250321T171708.113","tiers":{"IN":"20250321T171708.113"}},"POSENTRY":{"name":"POSENTRY","value":"901","tiers":{"IN":"901"}},"SOURCE_ID":{"name":"SOURCE_ID","value":"94068074","tiers":{"DEF":"94068074"}},"ACQ_SETTLEMENT_DATE":{"name":"ACQ_SETTLEMENT_DATE","value":"2025-03-21","tiers":{"IN":"2025-03-21","OT":"2025-03-21"}},"STAN":{"name":"STAN","value":"22040","tiers":{"IN":"22040"}},"SERVICECODE":{"name":"SERVICECODE","value":"101","tiers":{"IN":"101"}},"MCC":{"name":"MCC","value":"6011","tiers":{"IN":"6011"}},"MCAT":{"name":"MCAT","value":"6011","tiers":{"IN":"6011"}},"TID":{"name":"TID","value":"T0806448","tiers":{"IN":"T0806448"}},"PROD":{"name":"PROD","value":"ATM","tiers":{"IN":"ATM"}},"ACCOUNT_FROM":{"name":"ACCOUNT_FROM","value":"0","tiers":{"IN":"0"}},"LOC_STATE":{"name":"LOC_STATE","value":"P9","tiers":{"IN":"P9"}},"ACQ_PARTICIPANT":{"name":"ACQ_PARTICIPANT","value":"1704","tiers":{"DEF":"1704"}},"BIN_CARD_BILLING_CURRENCY":{"name":"BIN_CARD_BILLING_CURRENCY","value":"360","tiers":{"IN":"360"}},"PAN":{"name":"PAN","value":"@000289aVCMvSktiFhvBX7wzL3TKsMKYkm8rPwY3ioYL4+es=","tiers":{"IN":"@000289aVCMvSktiFhvBX7wzL3TKsMKYkm8rPwY3ioYL4+es="}},"PCI_DATA_KEY":{"name":"PCI_DATA_KEY","value":"5177d82a-0678-11f0-95e2-506b8daa000c","tiers":{"IN":"5177d82a-0678-11f0-95e2-506b8daa000c"}},"TERMENTRYCAPS":{"name":"TERMENTRYCAPS","value":"5","tiers":{"IN":"5"}},"SWITCH_SETTLEMENT_DATE":{"name":"SWITCH_SETTLEMENT_DATE","value":"2025-03-22","tiers":{"OT":"2025-03-22"}},"EXPIRY":{"name":"EXPIRY","value":"0000","tiers":{"IN":"0000"}},"TRANSTIME":{"name":"TRANSTIME","value":"2025-03-22 00:16:56","tiers":{"IN":"2025-03-22 00:16:56","OR":"0322001656"}},"DT":{"name":"DT","value":"2025-03-22 00:14:51","tiers":{"IN":"2025-03-22 00:14:51"}},"LANGUAGE_CODE":{"name":"LANGUAGE_CODE","value":"ID","tiers":{"IN":"ID"}},"COUNTRY":{"name":"COUNTRY","value":"IDR","tiers":{"IN":"IDR"}},"MA":{"name":"MA","value":"1","tiers":{"OT":"1"}},"MC":{"name":"MC","value":"2","tiers":{"IN":"2"}},"TIMESTAMP":{"name":"TIMESTAMP","value":"2025-03-22T00:17:08.137T+0700","tiers":{"IR":"2025-03-22T00:17:08.137T+0700"}},"ACQCNTRYCODE":{"name":"ACQCNTRYCODE","value":"","tiers":{"IN":""}},"BILLER_PARTID":{"name":"BILLER_PARTID","value":"1704","tiers":{"IR":"1704"}},"UUID":{"name":"UUID","value":"5177d82a-0678-11f0-95e2-506b8daa000c","tiers":{"DEF":"5177d82a-0678-11f0-95e2-506b8daa000c"}},"TERMINAL_INDICATOR":{"name":"TERMINAL_INDICATOR","value":"0","tiers":{"IN":"0"}},"RECEIVE_TIME_FROM_NTWKK_UTC":{"name":"RECEIVE_TIME_FROM_NTWKK_UTC","value":"20250321T171708.609","tiers":{"IR":"20250321T171708.609"}},"MERCHANT_LOCATION":{"name":"MERCHANT_LOCATION","value":"305036467 JL DIPATIUKURKOTA BANDUNG P9ID","tiers":{"IN":"305036467 JL DIPATIUKURKOTA BANDUNG P9ID"}},"BIN_TYPE":{"name":"BIN_TYPE","value":"1","tiers":{"IN":"1"}},"NETWORK":{"name":"NETWORK","value":"JALIN","tiers":{"DEF":"JALIN"}},"SUB_PRODUCT":{"name":"SUB_PRODUCT","value":"ECPAPI","tiers":{"IR":"ECPAPI"}},"MT":{"name":"MT","value":"133","tiers":{"IN":"133"}},"MSG_THROUGHPUT_TIME_MS":{"name":"MSG_THROUGHPUT_TIME_MS","value":"524","tiers":{"IR":"524"}},"FINAL_RC":{"name":"FINAL_RC","value":"0","tiers":{"OT":"0"}},"DATE":{"name":"DATE","value":"0322","tiers":{"IN":"0322","OR":"0322"}},"CAPTURE_DATE":{"name":"CAPTURE_DATE","value":"250322","tiers":{"IR":"250322"}},"MASK_PAN":{"name":"MASK_PAN","value":"461700XXXXXX0478","tiers":{"IN":"461700XXXXXX0478"}},"ACCOUNT_TYPE_DE3":{"name":"ACCOUNT_TYPE_DE3","value":"00","tiers":{"IN":"00"}},"LOC_COUNTRY":{"name":"LOC_COUNTRY","value":"360","tiers":{"IN":"360"}},"LOC_CITY":{"name":"LOC_CITY","value":"KOTA BANDUNG","tiers":{"IN":"KOTA BANDUNG"}},"RESP_PROCESSING_TIME_MS":{"name":"RESP_PROCESSING_TIME_MS","value":"28","tiers":{"IR":"28"}},"CARD_READER_TYPE":{"name":"CARD_READER_TYPE","value":"2","tiers":{"IN":"2"}},"JPN":{"name":"JPN","value":"ANA10000","tiers":{"IN":"ANA10000"}},"DE124":{"name":"DE124","value":"ATD00225","tiers":{"OR":"ATD00225"}},"TRANS_ID":{"name":"TRANS_ID","value":"94068074","tiers":{"DEF":"94068074"}},"ACQBID":{"name":"ACQBID","value":"008","tiers":{"IN":"008"}},"DE123":{"name":"DE123","value":"","tiers":{"OR":""}},"ISS_PARTICIPANT":{"name":"ISS_PARTICIPANT","value":"1805","tiers":{"DEF":"1805"}},"DE120":{"name":"DE120","value":"001002JMJAL060089517651218        937664                                  TIF003200LCD002IDBDC01100000060405JPN008ANA10000","tiers":{"OR":"001002JMJAL060089517651218        937664                                  TIF003200LCD002IDBDC01100000060405JPN008ANA10000","OT":"LCD002ID"}},"IS_CARDLESS_TNX":{"name":"IS_CARDLESS_TNX","value":"1","tiers":{"IN":"1"}},"DE48":{"name":"DE48","value":"00003000000005NO HANDPHOXXXXXXXX1218             NOMINAL   RP. 300,000.00                                                                                                                    ","tiers":{"OT":"00003000000005NO HANDPHOXXXXXXXX1218             NOMINAL   RP. 300,000.00                                                                                                                    "}},"CURRENCY":{"name":"CURRENCY","value":"360","tiers":{"IN":"360"}},"BACKOFFICE_EXCLUSION_FLAG":{"name":"BACKOFFICE_EXCLUSION_FLAG","value":"N","tiers":{"DEF":"N"}},"TERMTYPE":{"name":"TERMTYPE","value":"2","tiers":{"IN":"2"}},"ACCOUNT_TO":{"name":"ACCOUNT_TO","value":"0","tiers":{"IN":"0"}},"DIRECTION":{"name":"DIRECTION","value":"OUT","tiers":{"DEF":"OUT"}},"MSGTYPE":{"name":"MSGTYPE","value":"0200","tiers":{"IN":"0200","OR":"0200"}},"TRANS_RESULT":{"name":"TRANS_RESULT","value":"0","tiers":{"DEF":"0"}},"TIME":{"name":"TIME","value":"001451","tiers":{"IN":"001451","OR":"001451"}},"PINENTRY":{"name":"PINENTRY","value":"1","tiers":{"IN":"1"}},"TIME_TAKEN_BY_REN_MS":{"name":"TIME_TAKEN_BY_REN_MS","value":"29","tiers":{"IR":"29"}},"ACQ_ISS":{"name":"ACQ_ISS","value":"ACQ","tiers":{"DEF":"ACQ"}},"TRANSTIME_UTC":{"name":"TRANSTIME_UTC","value":"2025-03-21 17:17:08","tiers":{"IN":"2025-03-21 17:17:08"}},"JAL":{"name":"JAL","value":"089517651218        937664                                  ","tiers":{"IN":"089517651218        937664                                  "}},"GATEWAY_ID":{"name":"GATEWAY_ID","value":"1008","tiers":{"IN":"1008"}},"PROCCODE":{"name":"PROCCODE","value":"230000","tiers":{"IN":"900000","OR":"900000","IR":"230000"}},"SURCHARGE":{"name":"SURCHARGE","value":"000000","tiers":{"IN":"000000"}},"TOTAL_LEGS":{"name":"TOTAL_LEGS","value":"1","tiers":{"OT":"1"}},"CONDCODE":{"name":"CONDCODE","value":"0","tiers":{"IN":"0"}}}},"endpointData":{"ACQ_NETWORK_IN":{"name":"EndpointData_EFTS_REQ_IN","MSG_DIRECTION":"IN","REQ_RESP":"REQ","NETWORK_TYPE":"EFTS","DE-007":"0322001656","DE-018":"6011","DE-049":"360","DE-037":"022040      ","DE-032":"99000000008","DE-043":"305036467 JL DIPATIUKURKOTA BANDUNG P9ID","DE-120":"001002JMJAL060089517651218        937664                                  TIF003200LCD002IDBDC01100000060405JPN008ANA10000","DE-042":"JALIN_ATMS     ","DE-041":"T0806448","DE-003":"900000","DE-025":"00","DE-124":"ATD00225","DE-013":"0322","DE-001":"0000000000000110","DE-012":"001451","DE-000":"0200","DE-011":"022040","DE-022":"901"},"ACQ_NETWORK_OUT":{"name":"EndpointData_EFTS_RESP_OUT","MSG_DIRECTION":"OUT","REQ_RESP":"RESP","NETWORK_TYPE":"EFTS","DE-007":"0322001656","DE-039":"00","DE-038":"908414","DE-049":"360","DE-004":"000030000000","DE-015":"0321","DE-037":"022040      ","DE-032":"99000000008","DE-120":"001002JMTIF003200LCD002IDBDC01100000060405JPN008ANA10000JBI000JAL18900003000000005NO HANDPHOXXXXXXXX1218             NOMINAL   RP. 300,000.00                                                                                                                    ","DE-041":"T0806448","DE-003":"900000","DE-013":"0322","DE-001":"0000000000000100","DE-012":"001451","DE-000":"0210","DE-011":"022040"},"ISS_NETWORK_IN":{"name":"EndpointData_JALIN_RESP_IN","MSG_DIRECTION":"IN","REQ_RESP":"RESP","NETWORK_TYPE":"JALIN","RESPONSECODE":"00","LANGUAGE":"01","RECEIPTINFO":"","AMOUNT":"000030000000","AUTHIDRESPONSE":"908414","RESPONSEMESSAGE":"Approved or completed successfully","ACCOUNTNO":"0000000000000001310022588463","ADDITIONALDATA126":"& 0000200994! QA00972 09996040501                          SUCCESS           UBP60116040501089517651218   NO HANDPHONE        XXXXXXXX1218                       NOMINAL             RP. 300,000.00                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               00000000000000001310022588463","CURRENCYCODE":"360"},"ISS_NETWORK_OUT":{"name":"EndpointData_JALIN_REQ_OUT","MSG_DIRECTION":"OUT","REQ_RESP":"REQ","NETWORK_TYPE":"JALIN","LANGUAGE":"01","CHANNELCODE":"6011","ACQUIRERID":"99000000008","CAPTUREDATE":"250322","COMPANYCODE":"60405","LOCALTIME":"001451","TERMINALINFO":"305036467 JL DIPATIUKUKOTA BANDUNG JBRID","BILLKEY2":"937664","BILLKEY3":"","CURRENCYCODE":"360","BILLKEY1":"089517651218","LOCALDATE":"250322","TERMINALID":"T0806448"}}}
+QRCB = 
+{"tieredData":{"fields":{"SETTLEMENT_DATE":{"name":"SETTLEMENT_DATE","value":"2025-03-20","tiers":{"IN":"2025-03-20"}},"FORMAT":{"name":"FORMAT","value":"0","tiers":{"DEF":"0"}},"NETWORK_STATUS":{"name":"NETWORK_STATUS","value":"2","tiers":{"DEF":"2"}},"QR_MERCH_ACC_INFO_CRI_26":{"name":"QR_MERCH_ACC_INFO_CRI_26","value":"0000000000","tiers":{"IN":"0000000000"}},"QR_MERCH_ACC_INFO_GUI_26":{"name":"QR_MERCH_ACC_INFO_GUI_26","value":"A0000006150001","tiers":{"IN":"A0000006150001"}},"RRN":{"name":"RRN","value":"503190471877","tiers":{"IN":"503190471877"}},"ADD_DATA":{"name":"ADD_DATA","value":"00020201021126580014A000000615000101065887340212MBBQR1507297031000000000005204531153034585802MY5921NURHIDAYAH ENTERPRISE6005PERAK6304E1D1","tiers":{"IN":"00020201021126580014A000000615000101065887340212MBBQR1507297031000000000005204531153034585802MY5921NURHIDAYAH ENTERPRISE6005PERAK6304E1D1"}},"ACQ_NETWORK":{"name":"ACQ_NETWORK","value":"PAYNET","tiers":{"DEF":"PAYNET"}},"PARTACQ":{"name":"PARTACQ","value":"1801","tiers":{"IN":"1801"}},"AMOUNT":{"name":"AMOUNT","value":"280","tiers":{"IN":"280"}},"CREATOR":{"name":"CREATOR","value":"REN_ONLINE","tiers":{"DEF":"REN_ONLINE"}},"ACQ_BANK_ID":{"name":"ACQ_BANK_ID","value":"94580000","tiers":{"OR":"94580000"}},"FORWARDING_ID":{"name":"FORWARDING_ID","value":"360004","tiers":{"IR":"360004"}},"PARTISS":{"name":"PARTISS","value":"1993","tiers":{"IN":"1993"}},"MID":{"name":"MID","value":"MBBQR1507297","tiers":{"IN":"MBBQR1507297","OT":"MBBQR1507297"}},"TRANSTIME_RCVD":{"name":"TRANSTIME_RCVD","value":"2025-03-19 16:06:09","tiers":{"IN":"2025-03-19 16:06:09"}},"MERCHANT_CRITERIA":{"name":"MERCHANT_CRITERIA","value":"0000000000","tiers":{"IN":"0000000000"}},"PANENTRY":{"name":"PANENTRY","value":"1","tiers":{"IN":"1"}},"API_IS_REQ":{"name":"API_IS_REQ","value":"1","tiers":{"IN":"1"}},"RC":{"name":"RC","value":"00","tiers":{"OT":"00","IR":"00"}},"ISS_SETTLEMENT_DATE":{"name":"ISS_SETTLEMENT_DATE","value":"2025-03-20","tiers":{"IN":"2025-03-20","OT":"2025-03-20"}},"PCI_DATA_SOURCE":{"name":"PCI_DATA_SOURCE","value":"JALIN_CONTAINER","tiers":{"IN":"JALIN_CONTAINER"}},"SOURCE":{"name":"SOURCE","value":"1","tiers":{"DEF":"1"}},"CUSTOMER_PAN":{"name":"CUSTOMER_PAN","value":"@00029XKCfp+OlLTJ9evjy9hAJO+8IUoGI9pzL2HLuxHnWhw=","tiers":{"IN":"@00029XKCfp+OlLTJ9evjy9hAJO+8IUoGI9pzL2HLuxHnWhw="}},"RATESETTLE":{"name":"RATESETTLE","value":"1.00","tiers":{"IN":"1.00"}},"ISSUER_ID":{"name":"ISSUER_ID","value":"93600008","tiers":{"IR":"93600008"}},"ISS_NETWORK":{"name":"ISS_NETWORK","value":"JALIN","tiers":{"DEF":"JALIN"}},"SYSTEM_ID":{"name":"SYSTEM_ID","value":"178725488","tiers":{"DEF":"178725488"}},"ISS_BANK_ID":{"name":"ISS_BANK_ID","value":"93600008","tiers":{"OR":"93600008"}},"TRANS_STATUS":{"name":"TRANS_STATUS","value":"1","tiers":{"DEF":"1"}},"POSTAL_CODE":{"name":"POSTAL_CODE","value":"00000","tiers":{"IN":"00000"}},"ENDTOEND_ID":{"name":"ENDTOEND_ID","value":"20250320JALNIDJA031OQR90471878","tiers":{"IR":"20250320JALNIDJA031OQR90471878"}},"APPROVAL_CODE":{"name":"APPROVAL_CODE","value":"230606","tiers":{"IN":"230606"}},"QR_MERCH_ACC_INFO_PAN_26":{"name":"QR_MERCH_ACC_INFO_PAN_26","value":"58XXX4","tiers":{"IN":"58XXX4"}},"TRANS_LOCAL_TIME":{"name":"TRANS_LOCAL_TIME","value":"20250319230609","tiers":{"IN":"20250319230609"}},"TRANSTIME_ISO_UTC":{"name":"TRANSTIME_ISO_UTC","value":"20250319T160610.000","tiers":{"IN":"20250319T160610.000"}},"SOURCE_ID":{"name":"SOURCE_ID","value":"92584690","tiers":{"DEF":"92584690"}},"CHECK_STATUS_ATTEMPT":{"name":"CHECK_STATUS_ATTEMPT","value":"0","tiers":{"OT":"0"}},"ACQ_SETTLEMENT_DATE":{"name":"ACQ_SETTLEMENT_DATE","value":"2025-03-19","tiers":{"IN":"2025-03-19","OT":"2025-03-19"}},"STAN":{"name":"STAN","value":"362411","tiers":{"IN":"362411"}},"MCC":{"name":"MCC","value":"5311","tiers":{"IN":"5311"}},"TID":{"name":"TID","value":"0000000000000000","tiers":{"IN":"0000000000000000","OT":""}},"SRC_HTTP_URL":{"name":"SRC_HTTP_URL","value":"/Jalin/V2.1.8.0/qr/cb/payment?username=mandiri&password=mandiri123","tiers":{"IN":"/Jalin/V2.1.8.0/qr/cb/payment?username=mandiri&password=mandiri123"}},"ACCOUNT_FROM":{"name":"ACCOUNT_FROM","value":"1","tiers":{"IN":"1"}},"CURRENCYSETTLE":{"name":"CURRENCYSETTLE","value":"458","tiers":{"IN":"458"}},"ACCEPTED_PAYMENT_TYPE":{"name":"ACCEPTED_PAYMENT_TYPE","value":"01","tiers":{"OT":"01"}},"ACQ_PARTICIPANT":{"name":"ACQ_PARTICIPANT","value":"1801","tiers":{"DEF":"1801"}},"PCI_DATA_KEY":{"name":"PCI_DATA_KEY","value":"129bc1e0-04dc-11f0-bdd2-506b8daa000c","tiers":{"IN":"129bc1e0-04dc-11f0-bdd2-506b8daa000c"}},"CURRENCYCHBILL":{"name":"CURRENCYCHBILL","value":"360","tiers":{"IN":"360"}},"SWITCH_SETTLEMENT_DATE":{"name":"SWITCH_SETTLEMENT_DATE","value":"2025-03-19","tiers":{"OT":"2025-03-19"}},"MERCHANT_CITY":{"name":"MERCHANT_CITY","value":"PERAK","tiers":{"IN":"PERAK"}},"RATECHBILL":{"name":"RATECHBILL","value":"3737.00","tiers":{"IN":"3737.00"}},"DT":{"name":"DT","value":"2025-03-19 23:06:09","tiers":{"IN":"2025-03-19 23:06:09"}},"MA":{"name":"MA","value":"1","tiers":{"OT":"1"}},"COUNTRY":{"name":"COUNTRY","value":"MY","tiers":{"IN":"MY"}},"BUSINESS_MSG_ID":{"name":"BUSINESS_MSG_ID","value":"20250320JALNIDJA031OQR90471878","tiers":{"IR":"20250320JALNIDJA031OQR90471878"}},"MC":{"name":"MC","value":"2","tiers":{"IN":"2"}},"QR_MERCH_ACC_INFO_ID_26":{"name":"QR_MERCH_ACC_INFO_ID_26","value":"MBBQR1507297","tiers":{"IN":"MBBQR1507297"}},"UUID":{"name":"UUID","value":"129bc1e0-04dc-11f0-bdd2-506b8daa000c","tiers":{"DEF":"129bc1e0-04dc-11f0-bdd2-506b8daa000c"}},"AMOUNTCHBILL":{"name":"AMOUNTCHBILL","value":"1046360","tiers":{"IN":"1046360"}},"MSG_ID":{"name":"MSG_ID","value":"20250319230605362410360004503190471878","tiers":{"IN":"20250319230605362410360004503190471878"}},"NETWORK":{"name":"NETWORK","value":"JALIN","tiers":{"DEF":"JALIN"}},"ISS_RECEIVE_TIME_UTC":{"name":"ISS_RECEIVE_TIME_UTC","value":"","tiers":{"IR":""}},"FEE_AMOUNT":{"name":"FEE_AMOUNT","value":"000","tiers":{"IN":"000"}},"SUB_PRODUCT":{"name":"SUB_PRODUCT","value":"QRCB","tiers":{"IR":"QRCB"}},"AMOUNTSETTLE":{"name":"AMOUNTSETTLE","value":"280","tiers":{"IN":"280"}},"MT":{"name":"MT","value":"3001","tiers":{"IN":"3001"}},"RC_ACQ":{"name":"RC_ACQ","value":"U000","tiers":{"OT":"U000"}},"QR_CATEGORY":{"name":"QR_CATEGORY","value":"01","tiers":{"OT":"01"}},"MERCHANT_NAME":{"name":"MERCHANT_NAME","value":"NURHIDAYAH ENTERPRISE","tiers":{"IN":"NURHIDAYAH ENTERPRISE","OT":"NURHIDAYAH ENTERPRISE"}},"FEE_TYPE":{"name":"FEE_TYPE","value":"C","tiers":{"IN":"C"}},"CAPTURE_DATE":{"name":"CAPTURE_DATE","value":"2025-03-19","tiers":{"IR":"2025-03-19"}},"MASK_PAN":{"name":"MASK_PAN","value":"945800XXXXXXXXX5550","tiers":{"IN":"945800XXXXXXXXX5550"}},"CRC":{"name":"CRC","value":"E1D1","tiers":{"IN":"E1D1"}},"MERCHANT_COUNTRY_CODE":{"name":"MERCHANT_COUNTRY_CODE","value":"MY","tiers":{"IN":"MY"}},"MERCHANT_PAN":{"name":"MERCHANT_PAN","value":"@0002LC8/+4upZdWJLLlcYq+79JW+5lMhta5mUEun1WrxxK8=","tiers":{"IN":"@0002LC8/+4upZdWJLLlcYq+79JW+5lMhta5mUEun1WrxxK8="}},"DATE_TIME":{"name":"DATE_TIME","value":"2025-03-20T00:06:09.000","tiers":{"IN":"2025-03-20T00:06:09.000"}},"PROD_INDICATOR":{"name":"PROD_INDICATOR","value":"Q097","tiers":{"IN":"Q097"}},"SRC_HTTP_TYPE":{"name":"SRC_HTTP_TYPE","value":"3","tiers":{"IN":"3"}},"TRANS_ID":{"name":"TRANS_ID","value":"92584690","tiers":{"DEF":"92584690"}},"ISS_PARTICIPANT":{"name":"ISS_PARTICIPANT","value":"1993","tiers":{"DEF":"1993"}},"QR_PAYLOAD_FORMAT_IND":{"name":"QR_PAYLOAD_FORMAT_IND","value":"02","tiers":{"IN":"02"}},"CUSTOMER_DATA":{"name":"CUSTOMER_DATA","value":"MUHAMMAD ROMMY BASTI","tiers":{"IN":"MUHAMMAD ROMMY BASTI"}},"CURRENCY":{"name":"CURRENCY","value":"458","tiers":{"IN":"458","OT":"360"}},"BACKOFFICE_EXCLUSION_FLAG":{"name":"BACKOFFICE_EXCLUSION_FLAG","value":"N","tiers":{"DEF":"N"}},"E2E_MSG_ID":{"name":"E2E_MSG_ID","value":"20250320JALNIDJA031OQR90471878","tiers":{"IR":"20250320JALNIDJA031OQR90471878"}},"ACQUIRER_ID":{"name":"ACQUIRER_ID","value":"94583225","tiers":{"IR":"94583225"}},"TRANS_DIRECTION":{"name":"TRANS_DIRECTION","value":"OUTBOUND","tiers":{"IN":"OUTBOUND"}},"DIRECTION":{"name":"DIRECTION","value":"OUT","tiers":{"DEF":"OUT"}},"INVOICE_NUMBER":{"name":"INVOICE_NUMBER","value":"QR90471878QR90471878","tiers":{"OT":"QR90471878QR90471878"}},"TRANS_RESULT":{"name":"TRANS_RESULT","value":"0","tiers":{"DEF":"0"}},"PINENTRY":{"name":"PINENTRY","value":"1","tiers":{"IN":"1"}},"QR_POINT_OF_INIT":{"name":"QR_POINT_OF_INIT","value":"11","tiers":{"IN":"11"}},"ACQ_ISS":{"name":"ACQ_ISS","value":"BOTH","tiers":{"DEF":"BOTH"}},"TRANSTIME_UTC":{"name":"TRANSTIME_UTC","value":"2025-03-19 16:06:10","tiers":{"IN":"2025-03-19 16:06:10"}},"PROCCODE":{"name":"PROCCODE","value":"261000","tiers":{"IN":"261000"}},"TOTAL_LEGS":{"name":"TOTAL_LEGS","value":"1","tiers":{"OT":"1"}}}},"endpointData":{"ACQ_NETWORK_IN":{"name":"EndpointData_PAYNET_REQ_IN","MSG_DIRECTION":"IN","REQ_RESP":"REQ","NETWORK_TYPE":"PAYNET","ACQUIRERID":"94583225","CAPTUREDATE":"20250319","FEETYPE":"C","RRN":"503190471877","SETTLEMENTAMOUNT":"2.80","MERCHANTCRITERIA":"000","FORWARDINGID":"360004","MERCHANTCITY":"PERAK","CUSTOMERDATA":"MUHAMMAD ROMMY BASTI","CARDHOLDERCURRCODE":"360","MSGID":"20250319230605362410360004503190471878","ISSUERID":"93600008","LOCALTRANSACTIONDATETIME":"20250319230609","POSTALCODE":"00000","MERCHANTID":"MBBQR1507297","CARDHOLDERAMOUNT":"10463.60","TRANSACTIONAMOUNT":"2.80","CUSTOMERPAN":"@00029XKCfp+OlLTJ9evjy9hAJO+8IUoGI9pzL2HLuxHnWhw=","SYSTEMTRACEAUDITNUMBER":"362411","MERCHANTTYPE":"5311","CURRENCYCODE":"458","ADDITIONALDATA":"00020201021126580014A000000615000101065887340212MBBQR1507297031000000000005204531153034585802MY5921NURHIDAYAH ENTERPRISE6005PERAK6304E1D1","APPROVALCODE":"230606","TERMINALID":"0000000000000000","PRODUCTINDICATOR":"Q097","POSENTRYMODE":"011","SETTLEMENTDATE":"20250320","PROCESSINGCODE":"261000","MERCHANTNAME":"NURHIDAYAH ENTERPRISE","CARDHOLDERRATE":"3737.00","MERCHANTCOUNTRY":"MY","SETTLEMENTCURRCODE":"458","PAN":"@0002LC8/+4upZdWJLLlcYq+79JW+5lMhta5mUEun1WrxxK8=","SETTLEMENTRATE":"1.00","FEEAMOUNT":"0.00","ADDITIONALFIELD":"","TRANSMISSIONDATETIME":"20250319160609"},"ACQ_NETWORK_OUT":{"name":"EndpointData_PAYNET_RESP_OUT","MSG_DIRECTION":"OUT","REQ_RESP":"RESP","NETWORK_TYPE":"PAYNET","RESPONSECODE":"00","INVOICENUMBER":"QR90471878QR90471878","MSGID":"20250319230605362410360004503190471878"},"ISS_NETWORK_IN":{"name":"EndpointData_JALIN_RESP_IN","MSG_DIRECTION":"IN","REQ_RESP":"RESP","NETWORK_TYPE":"JALIN","BIZSVC":"RPP","SPLMTRYDATA":"","TXSTS":"ACSP","ORGNLTXID":"20250320JALNIDJA03190471878","BIZMSGIDR":"20250320RPPEMYKL031HQR89845229","QRCATEGORY":"01","CREDT":"2025-03-19T16:06:10Z","INTRBKSTTLMDT":"2025-03-20","PRTRY":"U000","MSGDEFIDR":"pacs.002.001.08.01","ID":"MBBQR1507297","STSRSNINF":"","ORGNLENDTOENDID":"20250320JALNIDJA031OQR90471878","ACCEPTEDPYMTTYPE":"0103","CLRSYSREF":"001","NM":"NURHIDAYAH ENTERPRISE"},"ISS_NETWORK_OUT":{"name":"EndpointData_JALIN_REQ_OUT","MSG_DIRECTION":"OUT","REQ_RESP":"REQ","NETWORK_TYPE":"JALIN","CREDT":"2025-03-19T16:06:09Z","ENDTOENDID":"20250320JALNIDJA031OQR90471878","BIZSVC":"RPP","PRTRY":"SVGS","_CCY":"MYR","TXID":"20250320JALNIDJA03190471878","BIZMSGIDR":"20250320JALNIDJA031OQR90471878","MSGDEFIDR":"pacs.008.001.06.01","ID":"MBBQR1507297","_TEXT":"2.80"}}}
+
+
+
+
+
+reset group id
+kafka-consumer-groups --bootstrap-server 34.101.175.207:9092 \
+  --group atmc_transformation_microservice \
+  --topic ATMC_transaction_data \
+  --reset-offsets --to-current --execute
+# atau spesifik: --to-offset 18 --topic ATMC_transaction_data:0
+
+
+
+
+
+
+
+INSERT INTO TRX_DATA_CONS
+(ID, TRX_STS, TRX_DATE, TRX_TIME, TERMINAL_CODE, CARD_NUMBER, MTI, PROC_CODE, AMOUNT, RESP_CODE, ACQUIRER, ISSUER, REF_NUMBER, BIT11, BIT32, BIT38, BIT43, BIT49, RCV_DATE, RCV_TIME, BUSINESS_DATE, CHANNEL_TYPE_ID, DESTINATION, DESTINATION_ACCOUNT, DESTINATION_OWNER, TRANSFER_INDICATOR, ADDITIONAL_RESP_CODE, POINT_OF_SERVICE, BIT55, BILLER, BIT102, TRANSACTION_DATA, MT_ORDER_ID, DE48, DE28, MC, MT, DE127, DE100, DE32, REVERSAL, RC_REVERSAL, UUID, TRX_CATEGORY, TRX_REASON_CODE, REVERSAL_REASON, CARD_NUMBER_PLAIN)
+VALUES(20122670, 
+1, 
+'240731', 
+'120018', 
+'T0200006', 
+'@Ez_Vfr3Cg6zyTAAAAAAAAAAAAAAAAAAAAAA==:aUO3VFgmVwnmmMjtuxLQ/9fluRQEvcAg4vg9vRLuqFA=', 
+'0210', 
+NULL, 
+'200000000', 
+'00', 
+NULL, 
+NULL, 
+'000000000049', 
+'49', 
+NULL, 
+NULL, 
+'BRI-BG JATIP RAGUNAN PSJAKARTA      P6ID', 
+'360', 
+'240731', 
+'050018', 
+'2024-07-31', 
+2, 
+NULL, 
+NULL, 
+NULL, 
+NULL, 
+NULL, 
+NULL, 
+NULL, 
+NULL, 
+NULL, 
+'{"NETWORK":"JALIN","original_system_id":null,"creator":"REN_ONLINE","DE60":null,"ica":null,"message_type":151,"uuid":"2aa63983-4eb2-41ed-9dec-d35c9e29d890","transaction_result":0,"DT":"2024-07-31 05:00:18","reference_system_id":null,"PC_APPROACH":null,"MASK_PAN":"622200XXXXXX1092","ACQ_RRN":"000000000049","message_class":2,"network_status":2,"ISS_RRN":null}', 
+NULL, 
+'000000020000000000310724310724050000BRI-BG JATIP RA                   4012312389841T0200006', 
+NULL, 
+'2', 
+'151', 
+NULL, 
+NULL, 
+NULL, 
+0, 
+NULL, 
+'2aa63983-4eb2-41ed-9dec-d35c9e29d890', 
+'A', 
+'0', 
+NULL, 
+'AAAAAAAAAAAAAAAAAAAAAA==:aUO3VFgmVwnmmMjtuxLQ/9fluRQEvcAg4vg9vRLuqFA=');
+
+
+kubectl -n apps delete rs,po -l app=rest_api_services
+kubectl -n apps delete deployment rest-api-services
+kubectl -n apps delete pvc rest-api-services-buffer-pvc
+
+kubectl -n apps delete deploy rest-api-services --ignore-not-found
+
+
+kubectl -n apps get pvc rest-api-services-buffer-pvc -o wide
+kubectl -n apps describe pvc rest-api-services-buffer-pvc
+
+
+
+# ringkas
+kubectl -n apps describe deploy/rest-api-services
+
+# YAML lengkap (enak buat dicek/backup)
+kubectl -n apps get deploy/rest-api-services -o yaml > /tmp/rest-api-services.yaml
+less /tmp/rest-api-services.yaml
+
+# lihat nama container di pod template (biar pasti)
+kubectl -n apps get deploy/rest-api-services \
+  -o jsonpath='{range .spec.template.spec.containers[*]}{.name}{"\n"}{end}'
+
+
+
+#setting rolling update
+kubectl -n apps patch deployment rest-api-services \
+  -p '{"spec":{"strategy":{"type":"RollingUpdate","rollingUpdate":{"maxSurge":1,"maxUnavailable":0}}}}'
+
+
+kubectl -n apps set resources deployment/rest-api-services \
+  -c app \
+  --requests=cpu=100m,memory=512Mi \
+  --limits=cpu=1,memory=1Gi
+
+
+kubectl -n apps set resources deployment/rest-api-services \
+  -c app \
+  --requests=cpu=500m,memory=1Gi \
+  --limits=cpu=2,memory=2Gi
+
+
+kubectl -n apps rollout status deployment/rest-api-services
+
+kubectl -n apps get rs -l app=rest-api-services
+kubectl -n apps get pods -l app=rest-api-services -o wide
+
+
+
+
+
+
+
+
+#HA testing
+
+kubectl -n gitea scale sts gitea-postgresql --replicas=0
+kubectl -n gitea scale sts gitea-valkey-cluster --replicas=0
+kubectl -n jenkins scale sts jenkins --replicas=0
+# (opsional) kalau gitea (Deployment) pakai PVC local-path:
+kubectl -n gitea scale deploy gitea --replicas=0
+
+
+#drain 
+kubectl cordon w1.app.poc.tomodachis.org
+kubectl drain w1.app.poc.tomodachis.org --ignore-daemonsets --delete-emptydir-data --grace-period=60 --timeout=10m
+
+
+# saat node kembali up
+kubectl uncordon w1.app.poc.tomodachis.org
+# kembalikan replikasi yang tadi di-scale down
+kubectl -n gitea scale sts gitea-postgresql --replicas=1
+kubectl -n gitea scale sts gitea-valkey-cluster --replicas=3   # atau jumlah semula
+kubectl -n jenkins scale sts jenkins --replicas=1
+# (opsional) turunkan lagi nfs-provisioner jika mau
+kubectl -n kube-system scale deploy nfs-client-nfs-subdir-external-provisioner --replicas=1
+kubectl -n gitea scale deploy gitea --replicas=1
